@@ -1,0 +1,73 @@
+{% macro status_badge(status) %}
+  <span class="badge b-{{ status.split(' ')[0] }}">{{ status }}</span>
+{% endmacro %}
+
+{% macro criteria_tags(s) %}
+  <div class="tags">
+    {% if s.eligible_years %}<span class="tag">{{ s.eligible_years.replace(',', ', ') }}</span>{% endif %}
+    {% if s.min_percentage is not none %}<span class="tag">≥ {{ '%g' % s.min_percentage }}% marks</span>{% endif %}
+    {% if s.max_income is not none %}<span class="tag">Income ≤ {{ s.max_income|inr }}</span>{% endif %}
+    {% if s.max_age is not none %}<span class="tag">Age ≤ {{ s.max_age }}</span>{% endif %}
+    {% if s.categories %}<span class="tag">{{ s.categories.replace(',', ', ') }}</span>{% endif %}
+    {% if s.genders %}<span class="tag">{{ s.genders.replace(',', ', ') }}</span>{% endif %}
+    {% if s.courses %}<span class="tag">{{ s.courses.replace(',', ', ') }}</span>{% endif %}
+    {% if s.states %}<span class="tag">{{ s.states.replace(',', ', ') }}</span>{% endif %}
+    {% if s.min_disability_percent is not none %}<span class="tag">Disability ≥ {{ '%g' % s.min_disability_percent }}%</span>
+    {% elif s.disability_only %}<span class="tag">Students with disability</span>{% endif %}
+  </div>
+{% endmacro %}
+
+{% macro ticket(it) %}
+  {% set s = it.s %}{% set res = it.res %}{% set d = s.deadline|days_to %}
+  <article class="ticket {{ 'is-ok' if res.eligible and not it.closed }} {{ 'is-closed' if it.closed }}">
+    <div class="t-top">
+      <div class="t-row">
+        <span class="t-cat">{{ s.scheme_category or 'Scholarship' }}</span>
+        {% if it.applied %}{{ status_badge(it.applied) }}
+        {% elif it.closed %}<span class="badge b-grey">Closed</span>
+        {% elif not res.profile_complete %}<span class="badge b-grey">Complete profile</span>
+        {% elif res.eligible %}<span class="badge b-ok">✓ You qualify</span>
+        {% else %}<span class="badge b-bad">Not eligible</span>{% endif %}
+      </div>
+      <div class="t-amt">{{ s.amount|amt }}</div>
+      <h3 class="t-title"><a href="{{ url_for('scholarship_detail', sid=s.id) }}">{{ s.title }}</a></h3>
+      <div class="t-by">{{ s.provider }}</div>
+      {{ criteria_tags(s) }}
+    </div>
+    <div class="t-perf"></div>
+    <div class="t-bot">
+      <div class="t-date {{ 'soon' if d is not none and 0 <= d <= 14 and not it.closed }}">
+        {% if s.deadline %}{% if s.start_date %}{{ s.start_date|dt }} to {% endif %}{{ s.deadline|dt }} · {{ s.deadline|closing }}
+        {% else %}Dates are set on the official website{% endif %}
+      </div>
+      {% if res.notes %}<div class="t-note">ⓘ {{ res.notes|length }} extra condition{{ 's' if res.notes|length > 1 }} to confirm. See details.</div>{% endif %}
+      {% if res.profile_complete and not res.eligible %}
+        <ul class="why">
+          {% for c in res.checks|rejectattr('ok') %}<li>{{ c.label }}: {{ c.detail }}</li>{% endfor %}
+        </ul>
+      {% endif %}
+      <div class="t-actions">
+        {% if res.eligible and not it.applied and not it.closed %}
+          <a class="btn sm" href="{{ url_for('apply', sid=s.id) }}">Apply here</a>
+        {% endif %}
+        <a class="btn ghost sm" href="{{ url_for('scholarship_detail', sid=s.id) }}">Details</a>
+        {% if s.official_url %}<a class="btn ghost sm" href="{{ s.official_url }}" target="_blank" rel="noopener noreferrer">Official website ↗</a>{% endif %}
+      </div>
+    </div>
+  </article>
+{% endmacro %}
+
+{% macro select(name, options, value, placeholder='Select') %}
+  <select name="{{ name }}" required>
+    <option value="">{{ placeholder }}</option>
+    {% for o in options %}<option value="{{ o }}" {{ 'selected' if o == value }}>{{ o }}</option>{% endfor %}
+  </select>
+{% endmacro %}
+
+{% macro multicheck(name, options, selected) %}
+  <div class="checks">
+    {% for o in options %}
+      <label><input type="checkbox" name="{{ name }}" value="{{ o }}" {{ 'checked' if o in selected }}> {{ o }}</label>
+    {% endfor %}
+  </div>
+{% endmacro %}

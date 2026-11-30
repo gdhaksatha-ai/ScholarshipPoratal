@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Manage Scholarships{% endblock %}
+{% block content %}
+<div class="row between"><h1>Scholarships</h1><a class="btn" href="{{ url_for('admin_scholarship_form') }}">+ New scholarship</a></div>
+<div class="card table-wrap" style="margin-top:1rem">
+  <table>
+    <tr><th>Title</th><th>Amount</th><th>Deadline</th><th>Applications</th><th>Status</th><th></th></tr>
+    {% for s in rows %}
+      <tr>
+        <td><strong>{{ s.title }}</strong><div class="muted small">{{ s.provider }}</div></td>
+        <td>{{ s.amount|amt }}</td><td>{{ s.deadline|dt }}</td>
+        <td><a href="{{ url_for('admin_applications', scholarship=s.id) }}">{{ s.apps }}</a></td>
+        <td>
+          {% if not s.is_active %}<span class="badge b-grey">Disabled</span>
+          {% elif s.deadline and s.deadline < today %}<span class="badge b-Under">Expired</span>
+          {% else %}<span class="badge b-ok">Open</span>{% endif %}
+        </td>
+        <td class="right">
+          <a class="btn ghost sm" href="{{ url_for('admin_scholarship_form', sid=s.id) }}">Edit</a>
+          <form method="post" action="{{ url_for('admin_toggle_scholarship', sid=s.id) }}" style="display:inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn ghost sm">{{ 'Disable' if s.is_active else 'Enable' }}</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

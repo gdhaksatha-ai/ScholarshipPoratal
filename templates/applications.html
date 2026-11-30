@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge %}
+{% block title %}My Applications{% endblock %}
+{% block content %}
+<h1>My applications</h1>
+<div class="card table-wrap">
+  <table>
+    <tr><th>Scholarship</th><th>Amount</th><th>Applied</th><th>Status</th><th></th></tr>
+    {% for a in rows %}
+      <tr>
+        <td><strong>{{ a.title }}</strong><div class="muted small">{{ a.provider }}</div></td>
+        <td>{{ a.amount|amt }}</td><td>{{ a.submitted_at|dt }}</td><td>{{ status_badge(a.status) }}</td>
+        <td class="right"><a class="btn ghost sm" href="{{ url_for('application_detail', aid=a.id) }}">View</a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5" class="muted">No applications yet. <a href="{{ url_for('scholarships') }}">Browse scholarships</a>.</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge, criteria_tags %}
+{% block title %}{{ s.title }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('scholarships') }}">← All scholarships</a></p>
+<div class="grid g2" style="align-items:start">
+  <div>
+    <div class="card detail-head">
+      {% if s.scheme_category %}<span class="tag cat">{{ s.scheme_category }}</span>{% endif %}
+      <h1 style="margin-top:.5rem">{{ s.title }}</h1>
+      <div class="muted">{{ s.provider }}</div>
+      <div class="amt">{{ s.amount|amt }}</div>
+      <p style="color:#d4e8df">{{ s.description }}</p>
+      <p class="small" style="margin-bottom:.3rem"><strong>Application period:</strong>
+        {% if s.deadline %}{{ (s.start_date|dt ~ ' to ') if s.start_date }}{{ s.deadline|dt }}
+          {% if closed %}<span class="badge b-grey">Closed</span>{% else %}<span class="badge b-ok">{{ s.deadline|closing }}</span>{% endif %}
+        {% else %}Not fixed. Dates are set on the official website.{% endif %}</p>
+      {{ criteria_tags(s) }}
+      {% if s.official_url %}<p style="margin:.9rem 0 0"><a class="btn ghost sm" href="{{ s.official_url }}" target="_blank" rel="noopener noreferrer">Official application website ↗</a></p>{% endif %}
+    </div>
+    {% if res.notes %}
+    <div class="card" style="border-left:4px solid var(--gold)">
+      <h3>Also confirm yourself</h3>
+      <p class="hint" style="margin-top:0">The portal cannot check these. Read the official rules.</p>
+      <ul class="small" style="margin:.4rem 0 0;padding-left:1.1rem">{% for n in res.notes %}<li>{{ n }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+    {% if docs %}
+    <div class="card">
+      <h3>Documents you will need</h3>
+      <ul class="small" style="margin:.4rem 0 0;padding-left:1.1rem">{% for label, req in docs %}<li>{{ label }}{{ '' if req else ' (optional)' }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Your eligibility</h2>
+    {% if not res.profile_complete %}
+      <p class="muted">Complete your profile to run the check.</p>
+      <a class="btn" href="{{ url_for('profile') }}">Complete profile</a>
+    {% else %}
+      {% if res.eligible %}<div class="verdict ok">✓ You are eligible</div>
+      {% else %}<div class="verdict bad">✗ Not eligible</div>{% endif %}
+      <ul class="checklist">
+        {% for c in res.checks %}
+          <li><span class="tick {{ 'ok' if c.ok else 'bad' }}">{{ '✓' if c.ok else '✗' }}</span>
+            <div><strong>{{ c.label }}</strong><div class="muted small">{{ c.detail }}</div></div></li>
+        {% endfor %}
+      </ul>
+      <div style="margin-top:1.1rem">
+        {% if existing %}
+          <p>You applied on {{ existing.submitted_at|dt }}: {{ status_badge(existing.status) }}</p>
+          <a class="btn ghost" href="{{ url_for('application_detail', aid=existing.id) }}">View application</a>
+        {% elif res.eligible %}
+          <a class="btn gold lg" href="{{ url_for('apply', sid=s.id) }}">Apply now</a>
+        {% else %}
+          <button class="btn" disabled>Apply now</button>
+          <p class="hint">{{ 'This scholarship is closed.' if closed else 'Fix the ✗ items above to become eligible.' }}</p>
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

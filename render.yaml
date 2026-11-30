@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: scholarship-portal
+    runtime: python
+    plan: free               # free: no persistent disk, data resets on restart/sleep
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --workers 1 --threads 4 --timeout 60
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.3
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ADMIN_EMAIL
+        value: admin@portal.com
+      - key: ADMIN_PASSWORD
+        sync: false           # Render asks you to enter this in the dashboard

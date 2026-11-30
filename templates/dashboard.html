@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h1>Welcome, {{ g.user.name.split(' ')[0] }}</h1>
+<p class="muted">Here's where you stand.</p>
+
+{% if not profile %}
+<div class="card" style="border-color:#f1d8a6;background:var(--warn-bg)">
+  <h3>Complete your profile</h3>
+  <p>We need your marks, income, category and state to check which scholarships you qualify for.</p>
+  <a class="btn" href="{{ url_for('profile') }}">Complete profile</a>
+</div>
+{% endif %}
+
+<div class="strip">
+  <div class="stat"><div class="n">{{ total }}</div><div class="l">Applications</div></div>
+  <div class="stat"><div class="n">{{ counts['Under Review'] + counts['Submitted'] }}</div><div class="l">Pending</div></div>
+  <div class="stat"><div class="n">{{ counts['Approved'] }}</div><div class="l">Approved</div></div>
+  <div class="stat"><div class="n">{{ match_count }}</div><div class="l">Open scholarships you qualify for</div></div>
+</div>
+
+<div class="grid g2">
+  <div class="card">
+    <div class="row between"><h2>Recommended for you</h2><a class="small" href="{{ url_for('scholarships', show='eligible') }}">See all</a></div>
+    {% for s in matches %}
+      <div class="row between" style="padding:.5rem 0;border-bottom:1px solid var(--line)">
+        <div><a href="{{ url_for('scholarship_detail', sid=s.id) }}"><strong>{{ s.title }}</strong></a>
+          <div class="muted small">{{ s.provider }} · closes {{ s.deadline|dt }}</div></div>
+        <span class="amount">{{ s.amount|amt }}</span>
+      </div>
+    {% else %}
+      <p class="muted">{% if profile %}No open scholarships match your profile right now.{% else %}Complete your profile to see matches.{% endif %}</p>
+    {% endfor %}
+  </div>
+  <div class="card">
+    <div class="row between"><h2>Recent applications</h2><a class="small" href="{{ url_for('my_applications') }}">View all</a></div>
+    {% for a in applications %}
+      <div class="row between" style="padding:.5rem 0;border-bottom:1px solid var(--line)">
+        <a href="{{ url_for('application_detail', aid=a.id) }}">{{ a.title }}</a>{{ status_badge(a.status) }}
+      </div>
+    {% else %}<p class="muted">You haven't applied to anything yet.</p>{% endfor %}
+  </div>
+</div>
+{% endblock %}

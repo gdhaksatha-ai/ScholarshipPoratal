@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge %}
+{% block title %}Applications{% endblock %}
+{% block content %}
+<h1>Applications</h1>
+<form method="get" class="row" style="margin:.8rem 0 1rem">
+  <input type="search" name="q" value="{{ f.q }}" placeholder="Name, email or mobile" style="max-width:260px">
+  <select name="status" style="max-width:170px">
+    <option value="">All statuses</option>
+    {% for st in statuses %}<option {{ 'selected' if f.status == st }}>{{ st }}</option>{% endfor %}
+  </select>
+  <select name="scholarship" style="max-width:280px">
+    <option value="">All scholarships</option>
+    {% for s in schs %}<option value="{{ s.id }}" {{ 'selected' if f.scholarship == s.id|string }}>{{ s.title }}</option>{% endfor %}
+  </select>
+  <button class="btn ghost">Filter</button>
+  <a class="small" href="{{ url_for('admin_applications') }}">Reset</a>
+</form>
+<div class="card table-wrap">
+  <table>
+    <tr><th>#</th><th>Student</th><th>Scholarship</th><th>Applied</th><th>Status</th><th></th></tr>
+    {% for r in rows %}
+      <tr>
+        <td>{{ r.id }}</td>
+        <td><strong>{{ r.name }}</strong><div class="muted small">{{ r.email }}</div></td>
+        <td>{{ r.title }}</td><td>{{ r.submitted_at|dt }}</td><td>{{ status_badge(r.status) }}</td>
+        <td class="right"><a class="btn ghost sm" href="{{ url_for('application_detail', aid=r.id) }}">Review</a></td>
+      </tr>
+    {% else %}<tr><td colspan="6" class="muted">No applications match.</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

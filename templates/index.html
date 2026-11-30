@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<section class="hero2">
+  <div>
+    <h1>Find out which scholarships you qualify for</h1>
+    <p class="lead">Enter your marks, income and community. See every scheme you match, and the exact reason you miss the others.</p>
+    <div class="row">
+      <a class="btn gold lg" href="{{ url_for('register') }}">Create free account</a>
+      <a class="btn ghost lg" href="{{ url_for('login') }}">Log in</a>
+    </div>
+  </div>
+
+  <div class="checker">
+    <h2>Quick check</h2>
+    <p class="muted small" style="margin:0">Try it now. No sign-up needed.</p>
+    <div class="grid g2">
+      <div class="field"><label for="q-marks">Latest marks (%)</label><input id="q-marks" type="number" min="0" max="100" placeholder="e.g. 78"></div>
+      <div class="field"><label for="q-inc">Family income per year (₹)</label><input id="q-inc" type="number" min="0" step="1000" placeholder="e.g. 250000"></div>
+      <div class="field"><label for="q-cat">Community</label>
+        <select id="q-cat">{% for c in cats %}<option>{{ c }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="q-course">Course</label>
+        <select id="q-course">{% for c in courses %}<option {{ 'selected' if c == 'UG' }}>{{ c }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="q-gender">Gender</label>
+        <select id="q-gender">{% for c in genders %}<option>{{ c }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="q-state">State</label>
+        <select id="q-state">{% for c in states %}<option {{ 'selected' if c == 'Tamil Nadu' }}>{{ c }}</option>{% endfor %}</select></div>
+    </div>
+    <div class="result" aria-live="polite" id="q-out">
+      <div class="muted" style="color:#b9d4c9">Fill in marks and income to see your matches.</div>
+    </div>
+    <p class="hint">A quick estimate. Disability schemes and year-of-study rules are checked once you create a profile.</p>
+  </div>
+</section>
+
+<ol class="how">
+  <li><b>Fill in your profile</b>Marks, income, community, course, year and state. Takes two minutes.</li>
+  <li><b>See what you qualify for</b>Every scholarship is checked rule by rule, and rejections come with reasons.</li>
+  <li><b>Apply and track</b>Upload documents once and follow your status until the decision.</li>
+</ol>
+
+<script>
+  const SCH = {{ quick|tojson }};
+  const $ = id => document.getElementById(id);
+  const fmt = n => "₹" + Math.round(n).toLocaleString("en-IN");
+  function run() {
+    const m = parseFloat($("q-marks").value), inc = parseFloat($("q-inc").value);
+    const out = $("q-out");
+    if (isNaN(m) || isNaN(inc)) { out.innerHTML = '<div style="color:#b9d4c9">Fill in marks and income to see your matches.</div>'; return; }
+    const cat = $("q-cat").value, course = $("q-course").value, gender = $("q-gender").value, state = $("q-state").value;
+    const hits = SCH.filter(s =>
+      (s.p == null || m >= s.p) && (s.i == null || inc <= s.i) &&
+      (!s.c.length || s.c.includes(cat)) && (!s.co.length || s.co.includes(course)) &&
+      (!s.g.length || s.g.includes(gender)) && (!s.st.length || s.st.includes(state)) && !s.d);
+    if (!hits.length) { out.innerHTML = '<div class="big">0 matches</div><div style="color:#b9d4c9">No open scholarship fits these details right now.</div>'; return; }
+    const top = Math.max(...hits.map(s => s.a));
+    out.innerHTML = '<div class="big">' + hits.length + (hits.length === 1 ? ' scholarship' : ' scholarships') + '</div>' +
+      '<div style="color:#b9d4c9;font-size:.9rem">' + (top ? 'highest award ' + fmt(top) : 'amounts vary by course') + '</div><ul>' +
+      hits.slice(0, 4).map(s => '<li><span>' + s.t.replace(/</g, "&lt;") + '</span><b>' + (s.a ? fmt(s.a) : 'Varies') + '</b></li>').join("") + '</ul>';
+  }
+  ["q-marks", "q-inc", "q-cat", "q-course", "q-gender", "q-state"].forEach(id => $(id).addEventListener("input", run));
+</script>
+{% endblock %}

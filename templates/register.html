@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Sign up{% endblock %}
+{% block content %}
+<div class="auth">
+  <div class="auth-side">
+    <h2>Stop guessing which scholarships fit</h2>
+    <ul>
+      <li>Rules checked for you: marks, income, community, course, year, state</li>
+      <li>Clear reasons when you do not qualify</li>
+      <li>Apply with documents in one place</li>
+    </ul>
+  </div>
+  <div class="auth-form">
+    <h1>Create your account</h1>
+    <p class="muted">Free for students.</p>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field"><label for="n">Full name</label><input id="n" type="text" name="name" value="{{ form.get('name','') }}" required></div>
+      <div class="field"><label for="e">Email</label><input id="e" type="email" name="email" value="{{ form.get('email','') }}" required></div>
+      <div class="field"><label for="m">Mobile number</label>
+        <input id="m" type="tel" name="mobile" inputmode="numeric" autocomplete="tel" maxlength="16" placeholder="98765 43210" value="{{ form.get('mobile','') }}" required>
+        <div class="hint">10-digit Indian number. You can log in with it.</div></div>
+      <div class="field"><label for="p">Password</label><input id="p" type="password" name="password" minlength="8" required>
+        <div class="hint">At least 8 characters.</div></div>
+      <div class="field"><label for="c">Confirm password</label><input id="c" type="password" name="confirm" required></div>
+      <button class="btn lg" style="width:100%">Create account</button>
+    </form>
+    <p class="muted small" style="margin-top:1rem">Already registered? <a href="{{ url_for('login') }}">Log in</a></p>
+  </div>
+</div>
+{% endblock %}

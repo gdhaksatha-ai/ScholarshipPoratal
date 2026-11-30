@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge %}
+{% block title %}Admin Overview{% endblock %}
+{% block content %}
+<h1>Admin overview</h1>
+<div class="strip" style="margin-top:1rem">
+  <div class="stat"><div class="n">{{ stats.students }}</div><div class="l">Students</div></div>
+  <div class="stat"><div class="n">{{ stats.scholarships }}</div><div class="l">Active scholarships</div></div>
+  <div class="stat"><div class="n">{{ stats.applications }}</div><div class="l">Applications</div></div>
+  <div class="stat"><div class="n">{{ stats.disbursed|inr }}</div><div class="l">Approved value</div></div>
+</div>
+
+<div class="grid g2">
+  <div class="card">
+    <h2>Applications by status</h2>
+    {% set total = stats.applications or 1 %}
+    {% for st, n in by_status.items() %}
+      <div style="margin-bottom:.7rem">
+        <div class="row between small"><a href="{{ url_for('admin_applications', status=st) }}">{{ st }}</a><span>{{ n }}</span></div>
+        <div class="bar"><i style="width: {{ (n * 100 / total)|round(1) }}%"></i></div>
+      </div>
+    {% endfor %}
+    <h3 style="margin-top:1.2rem">Most applied scholarships</h3>
+    {% for t in top %}<div class="row between small" style="padding:.25rem 0"><span>{{ t.title }}</span><strong>{{ t.c }}</strong></div>{% endfor %}
+  </div>
+
+  <div class="card">
+    <div class="row between"><h2>Recent applications</h2><a class="small" href="{{ url_for('admin_applications') }}">View all</a></div>
+    <table>
+      {% for r in recent %}
+        <tr><td><a href="{{ url_for('application_detail', aid=r.id) }}">{{ r.name }}</a><div class="muted small">{{ r.title }}</div></td>
+            <td class="right">{{ status_badge(r.status) }}</td></tr>
+      {% else %}<tr><td class="muted">No applications yet.</td></tr>{% endfor %}
+    </table>
+  </div>
+</div>
+{% endblock %}

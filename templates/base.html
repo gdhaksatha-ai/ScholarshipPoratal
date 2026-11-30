@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Home{% endblock %} · Smart Scholarship Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+{% set ep = request.endpoint %}
+<div class="{{ 'shell' if g.user else 'pub' }}">
+  {% if g.user %}
+  <aside class="side">
+    <a class="brand" href="{{ url_for('index') }}"><span class="mark">S</span>Smart Scholarship</a>
+    {% if g.user.role == 'student' %}
+      <a class="nav {{ 'on' if ep == 'dashboard' }}" href="{{ url_for('dashboard') }}">Dashboard</a>
+      <a class="nav {{ 'on' if ep in ('scholarships', 'scholarship_detail', 'apply') }}" href="{{ url_for('scholarships') }}">Scholarships</a>
+      <a class="nav {{ 'on' if ep in ('my_applications', 'application_detail') }}" href="{{ url_for('my_applications') }}">My applications</a>
+      <a class="nav {{ 'on' if ep == 'profile' }}" href="{{ url_for('profile') }}">My profile</a>
+    {% else %}
+      <a class="nav {{ 'on' if ep == 'admin_dashboard' }}" href="{{ url_for('admin_dashboard') }}">Overview</a>
+      <a class="nav {{ 'on' if ep in ('admin_scholarships', 'admin_scholarship_form') }}" href="{{ url_for('admin_scholarships') }}">Scholarships</a>
+      <a class="nav {{ 'on' if ep in ('admin_applications', 'application_detail') }}" href="{{ url_for('admin_applications') }}">Applications</a>
+    {% endif %}
+    <div class="who">
+      <b>{{ g.user.name }}</b><span>{{ g.user.role|capitalize }}</span>
+      <form method="post" action="{{ url_for('logout') }}" style="margin:0">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn ghost sm">Log out</button>
+      </form>
+    </div>
+  </aside>
+  {% else %}
+  <header class="top">
+    <a class="brand" href="{{ url_for('index') }}"><span class="mark">S</span>Smart Scholarship</a>
+    <span class="spacer"></span>
+    <a href="{{ url_for('login', **{'as': 'admin'}) }}">Admin login</a>
+    <a href="{{ url_for('login') }}">Student login</a>
+    <a class="btn sm" href="{{ url_for('register') }}">Sign up</a>
+  </header>
+  {% endif %}
+
+  <main class="main">
+    {% with msgs = get_flashed_messages(with_categories=true) %}
+      {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+</body>
+</html>

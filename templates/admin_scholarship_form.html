@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_macros.html" import multicheck %}
+{% block title %}{{ 'Edit' if sid else 'New' }} scholarship{% endblock %}
+{% block content %}
+<div class="mid">
+<p><a href="{{ url_for('admin_scholarships') }}">← Back</a></p>
+<h1>{{ 'Edit' if sid else 'New' }} scholarship</h1>
+<form method="post" class="card">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="grid g2">
+    <div class="field"><label>Title</label><input type="text" name="title" value="{{ s.title or '' }}" required></div>
+    <div class="field"><label>Provider</label><input type="text" name="provider" value="{{ s.provider or '' }}" required></div>
+    <div class="field"><label>Amount (₹)</label><input type="number" name="amount" min="0" value="{{ s.amount if s.amount is not none else '' }}" required><div class="hint">Enter 0 if the amount varies.</div></div>
+    <div class="field"><label>Scholarship category</label><input type="text" name="scheme_category" value="{{ s.scheme_category or '' }}" placeholder="Merit, Girl student, SC/ST, Disability…"></div>
+    <div class="field"><label>Application start date</label><input type="date" name="start_date" value="{{ s.start_date or '' }}"></div>
+    <div class="field"><label>Application end date (deadline)</label><input type="date" name="deadline" value="{{ s.deadline or '' }}"><div class="hint">Leave blank if the state portal sets the dates.</div></div>
+    <div class="field"><label>Official application website</label><input type="text" name="official_url" value="{{ s.official_url or '' }}" placeholder="https://…"></div>
+  </div>
+  <div class="field"><label>Description</label><textarea name="description" rows="3">{{ s.description or '' }}</textarea></div>
+
+  <h2 style="margin-top:.5rem">Eligibility rules</h2>
+  <p class="hint" style="margin-bottom:.8rem">Leave blank / unticked for "no restriction".</p>
+  <div class="grid g3">
+    <div class="field"><label>Min. percentage</label><input type="number" name="min_percentage" step="0.01" min="0" max="100" value="{{ s.min_percentage if s.min_percentage is not none else '' }}"></div>
+    <div class="field"><label>Max. family income (₹)</label><input type="number" name="max_income" min="0" value="{{ s.max_income|int if s.max_income is not none else '' }}"></div>
+    <div class="field"><label>Max. age</label><input type="number" name="max_age" min="0" value="{{ s.max_age if s.max_age is not none else '' }}"></div>
+  </div>
+  <div class="field"><label>Categories</label>{{ multicheck('categories', opts.categories, split(s.categories)) }}</div>
+  <div class="field"><label>Gender</label>{{ multicheck('genders', opts.genders, split(s.genders)) }}</div>
+  <div class="field"><label>Course level</label>{{ multicheck('courses', opts.courses, split(s.courses)) }}</div>
+  <div class="field"><label>Eligible year</label>{{ multicheck('eligible_years', opts.years, split(s.eligible_years)) }}</div>
+  <div class="field"><label>Domicile (states)</label>{{ multicheck('states', opts.states, split(s.states)) }}</div>
+  <div class="grid g2">
+    <div class="field"><label style="font-weight:400"><input type="checkbox" name="disability_only" {{ 'checked' if s.disability_only }}> Only for students with a disability</label></div>
+    <div class="field"><label>Min. disability % (optional)</label><input type="number" name="min_disability_percent" min="0" max="100" step="0.1" value="{{ s.min_disability_percent if s.min_disability_percent is not none else '' }}" placeholder="e.g. 40"></div>
+  </div>
+  <div class="field"><label>Other conditions (not checked by the portal)</label>
+    <textarea name="other_conditions" rows="3" placeholder="Studied in a government school; first graduate in family">{{ s.other_conditions or '' }}</textarea>
+    <div class="hint">Separate conditions with a semicolon. Students see these as "Also confirm yourself".</div></div>
+  <div class="field"><label>Required documents</label>
+    <input type="text" name="required_docs" value="{{ s.required_docs or '' }}" placeholder="Marksheet, Income Certificate, ID Proof">
+    <div class="hint">Comma separated. Students must upload each one.</div></div>
+  <div class="field"><label style="font-weight:400"><input type="checkbox" name="is_active" {{ 'checked' if s.is_active }}> Active (visible and open for applications)</label></div>
+  <button class="btn">{{ 'Save changes' if sid else 'Create scholarship' }}</button>
+</form>
+</div>
+{% endblock %}

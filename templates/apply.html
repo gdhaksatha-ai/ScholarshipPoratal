@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Apply · {{ s.title }}{% endblock %}
+{% block content %}
+<div class="mid">
+<p><a href="{{ url_for('scholarship_detail', sid=s.id) }}">← Back to scholarship</a></p>
+<h1>Apply: {{ s.title }}</h1>
+<p class="muted">{{ s.provider }} · {{ s.amount|amt }} · {{ ('Deadline ' ~ (s.deadline|dt)) if s.deadline else 'Dates are on the official website' }}</p>
+
+<form method="post" enctype="multipart/form-data" class="card">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="field">
+    <label>Statement of purpose</label>
+    <textarea name="statement" rows="6" minlength="30" required placeholder="Why do you need and deserve this scholarship?">{{ statement }}</textarea>
+  </div>
+  <h3>ID proof</h3>
+  <p class="hint" style="margin-bottom:.8rem">PDF, JPG or PNG. Max 2 MB each. Only you and the portal admin can open these files.</p>
+  {% for label, required in fields %}
+    {% if loop.index0 == 2 %}<h3 style="margin-top:1.2rem">Documents for this scholarship</h3>{% endif %}
+    <div class="field"><label>{{ label }}{% if not required %} <span class="muted">(optional)</span>{% endif %}</label>
+      <input type="file" name="doc_{{ loop.index0 }}" accept=".pdf,.jpg,.jpeg,.png" {{ 'required' if required }}></div>
+  {% endfor %}
+  <button class="btn">Submit application</button>
+</form>
+</div>
+{% endblock %}

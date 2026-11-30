@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_macros.html" import select %}
+{% block title %}Profile{% endblock %}
+{% block content %}
+<div class="mid">
+<h1>Your profile</h1>
+<p class="muted">Used to check eligibility and for logging in with your mobile number. Keep it accurate; you'll need documents to back it up when you apply.</p>
+<form method="post" class="card">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="grid g2">
+    <div class="field"><label>Mobile number</label><input type="tel" name="mobile" inputmode="numeric" maxlength="16" placeholder="98765 43210" value="{{ p.get('mobile') or '' }}" required>
+      <div class="hint">You can also log in with this number.</div></div>
+    <div class="field"><label>Age</label><input type="number" name="age" min="10" max="60" value="{{ p.get('age') or '' }}" required></div>
+    <div class="field"><label>Gender</label>{{ select('gender', opts.genders, p.get('gender')) }}</div>
+    <div class="field"><label>Category</label>{{ select('category', opts.categories, p.get('category')) }}</div>
+    <div class="field"><label>Annual family income (₹)</label><input type="number" name="annual_income" min="0" step="1000" value="{{ p.get('annual_income') if p.get('annual_income') is not none else '' }}" required></div>
+    <div class="field"><label>Latest percentage (%)</label><input type="number" name="percentage" min="0" max="100" step="0.01" value="{{ p.get('percentage') if p.get('percentage') is not none else '' }}" required></div>
+    <div class="field"><label>Course level</label>{{ select('course', opts.courses, p.get('course')) }}</div>
+    <div class="field"><label>Current year of study</label>{{ select('current_year', opts.years, p.get('current_year')) }}</div>
+    <div class="field"><label>Institution</label><input type="text" name="institution" value="{{ p.get('institution') or '' }}"></div>
+    <div class="field"><label>State of residence</label>{{ select('state', opts.states, p.get('state')) }}</div>
+  </div>
+  <div class="field"><label style="font-weight:400"><input type="checkbox" name="is_disabled" id="dis" {{ 'checked' if p.get('is_disabled') }}> I am a person with a disability (optional)</label></div>
+  <div class="field" id="dispct" style="max-width:260px;{{ '' if p.get('is_disabled') else 'display:none' }}">
+    <label>Disability percentage (%)</label>
+    <input type="number" name="disability_percent" min="1" max="100" step="0.1" value="{{ p.get('disability_percent') or '' }}">
+  </div>
+  <script>
+    document.getElementById('dis').addEventListener('change', function () {
+      document.getElementById('dispct').style.display = this.checked ? '' : 'none';
+    });
+  </script>
+  <button class="btn">Save profile</button>
+</form>
+</div>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ticket %}
+{% block title %}Scholarships{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Scholarships</h1>
+  <p class="muted">Sorted by what you qualify for, using your profile.</p>
+</div>
+{% if not profile %}
+  <div class="flash warn">Complete your <a href="{{ url_for('profile') }}">profile</a> to see which scholarships you qualify for.</div>
+{% endif %}
+<form method="get" class="filters">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search title or provider" aria-label="Search">
+  <select name="show" aria-label="Filter">
+    <option value="all" {{ 'selected' if show == 'all' }}>Eligible + not eligible</option>
+    <option value="eligible" {{ 'selected' if show == 'eligible' }}>Only ones I qualify for</option>
+  </select>
+  <button class="btn ghost">Apply filter</button>
+</form>
+
+{% if profile %}
+<div class="sec-head"><h2>Eligible scholarships</h2><span class="count">{{ eligible|length }}</span></div>
+<div class="tickets">
+  {% for it in eligible %}{{ ticket(it) }}
+  {% else %}<div class="card"><p class="muted" style="margin:0">Nothing matches your profile right now. Check the reasons below, or update your <a href="{{ url_for('profile') }}">profile</a>.</p></div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if not_eligible %}
+<div class="sec-head"><h2>{{ 'Not eligible' if profile else 'All scholarships' }}</h2><span class="count no">{{ not_eligible|length }}</span></div>
+<div class="tickets">
+  {% for it in not_eligible %}{{ ticket(it) }}{% endfor %}
+</div>
+{% endif %}
+{% endblock %}
