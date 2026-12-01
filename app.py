@@ -3,6 +3,11 @@ import re
 import secrets
 import sqlite3
 import uuid
+import hmac
+import json
+import time
+import urllib.request
+import urllib.error
 from datetime import date, datetime
 from functools import wraps
 
@@ -241,6 +246,55 @@ def normalize_mobile(raw):
     return digits if re.fullmatch(r"[6-9]\d{9}", digits) else None
 
 
+# ---------------------------------------------------------------- email OTP (Brevo)
+BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
+MAIL_FROM = os.environ.get("MAIL_FROM", "")          # must be a sender verified in Brevo
+MAIL_FROM_NAME = os.environ.get("MAIL_FROM_NAME", "Smart Scholarship Portal")
+OTP_TTL = 10 * 60          # seconds an OTP stays valid
+OTP_MAX_TRIES = 5
+OTP_RESEND_GAP = 30        # seconds between resends
+
+
+def otp_enabled():
+    return bool(BREVO_API_KEY and MAIL_FROM)
+
+
+def send_email(to_email, subject, html):
+    """Send through Brevo's HTTPS API (works on Render free, which blocks SMTP ports)."""
+    body = json.dumps({
+        "sender": {"name": MAIL_FROM_NAME, "email": MAIL_FROM},
+        "to": [{"email": to_email}],
+        "subject": subject,
+        "htmlContent": html,
+    }).encode()
+    req = urllib.request.Request(
+        "https://api.brevo.com/v3/smtp/email", data=body, method="POST",
+        headers={"api-key": BREVO_API_KEY, "content-type": "application/json", "accept": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return 200 <= r.status < 300
+    except (urllib.error.URLError, TimeoutError, OSError):
+        return False
+
+
+def _otp_hash(email, code):
+    return hmac.new(app.secret_key.encode(), f"{email}:{code}".encode(), "sha256").hexdigest()
+
+
+def issue_otp(pending):
+    """Create a fresh 6-digit OTP for the pending signup and email it. Returns True if sent."""
+    code = f"{secrets.randbelow(1000000):06d}"
+    html = (f"<p>Hi {pending['name']},</p><p>Your verification code for the Smart Scholarship Portal is:</p>"
+            f"<h2 style='letter-spacing:4px'>{code}</h2><p>It expires in 10 minutes. "
+            f"If you did not sign up, ignore this email.</p>")
+    if not send_email(pending["email"], "Your verification code", html):
+        return False
+    pending.update(otp=_otp_hash(pending["email"], code), exp=time.time() + OTP_TTL,
+                   tries=0, sent=time.time())
+    session["pending"] = pending
+    return True
+
+
 @app.route("/")
 def index():
     if g.user:
@@ -286,13 +340,66 @@ def register():
             for e in errors:
                 flash(e, "error")
             return render_template("register.html", form=request.form), 400
-        uid = execute("INSERT INTO users (name,email,mobile,password_hash) VALUES (?,?,?,?)",
-                      (name, email, mobile, generate_password_hash(pw)))
-        session.clear()
-        session["user_id"] = uid
-        flash("Account created. Complete your profile to see scholarships you qualify for.", "ok")
-        return redirect(url_for("profile"))
+        pw_hash = generate_password_hash(pw)
+        if otp_enabled():
+            session.clear()
+            pending = dict(name=name, email=email, mobile=mobile, pw=pw_hash)
+            if not issue_otp(pending):
+                flash("Could not send the verification email. Check the address and try again.", "error")
+                return render_template("register.html", form=request.form), 502
+            flash(f"We sent a 6-digit code to {email}.", "ok")
+            return redirect(url_for("verify_otp"))
+        return _create_student(name, email, mobile, pw_hash)
     return render_template("register.html", form={})
+
+
+def _create_student(name, email, mobile, pw_hash):
+    uid = execute("INSERT INTO users (name,email,mobile,password_hash) VALUES (?,?,?,?)",
+                  (name, email, mobile, pw_hash))
+    session.clear()
+    session["user_id"] = uid
+    flash("Account created. Complete your profile to see scholarships you qualify for.", "ok")
+    return redirect(url_for("profile"))
+
+
+@app.route("/verify-otp", methods=["GET", "POST"])
+def verify_otp():
+    pending = session.get("pending")
+    if not pending:
+        return redirect(url_for("register"))
+    if request.method == "POST":
+        code = re.sub(r"\D", "", request.form.get("code", ""))
+        if time.time() > pending["exp"]:
+            flash("That code has expired. Request a new one.", "error")
+        elif pending["tries"] >= OTP_MAX_TRIES:
+            flash("Too many wrong attempts. Request a new code.", "error")
+        elif hmac.compare_digest(_otp_hash(pending["email"], code), pending["otp"]):
+            if query("SELECT 1 FROM users WHERE email=? OR mobile=?", (pending["email"], pending["mobile"]), one=True):
+                session.pop("pending", None)
+                flash("An account with these details already exists. Please log in.", "error")
+                return redirect(url_for("login"))
+            return _create_student(pending["name"], pending["email"], pending["mobile"], pending["pw"])
+        else:
+            pending["tries"] += 1
+            session["pending"] = pending
+            flash("Incorrect code.", "error")
+        return render_template("verify_otp.html", email=pending["email"]), 400
+    return render_template("verify_otp.html", email=pending["email"])
+
+
+@app.route("/resend-otp", methods=["POST"])
+def resend_otp():
+    pending = session.get("pending")
+    if not pending:
+        return redirect(url_for("register"))
+    wait = OTP_RESEND_GAP - (time.time() - pending.get("sent", 0))
+    if wait > 0:
+        flash(f"Please wait {int(wait) + 1} seconds before requesting another code.", "error")
+    elif issue_otp(pending):
+        flash("A new code has been sent.", "ok")
+    else:
+        flash("Could not send the email. Try again shortly.", "error")
+    return redirect(url_for("verify_otp"))
 
 
 @app.route("/login", methods=["GET", "POST"])
