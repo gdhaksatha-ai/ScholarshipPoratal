@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Admin login' if as_admin else 'Log in' }}{% endblock %}
+{% block content %}
+<div class="auth">
+  <div class="auth-side">
+    {% if as_admin %}
+    <h2>Manage scholarships</h2>
+    <ul>
+      <li>Add, edit and close scholarships</li>
+      <li>Set eligibility rules and deadlines</li>
+      <li>Review student applications</li>
+    </ul>
+    {% else %}
+    <h2>Pick up where you left off</h2>
+    <ul>
+      <li>Your eligible scholarships, already sorted</li>
+      <li>Live status on every application</li>
+      <li>Reviewer remarks as soon as they are added</li>
+    </ul>
+    {% endif %}
+  </div>
+  <div class="auth-form">
+    <h1>{{ 'Admin login' if as_admin else 'Log in' }}</h1>
+    <p class="muted">{{ 'For portal administrators only.' if as_admin else 'Use your email or mobile number.' }}</p>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field"><label for="ident">Email or mobile number</label><input id="ident" type="text" name="identifier" autocomplete="username" required autofocus></div>
+      <div class="field"><label for="pw">Password</label><input id="pw" type="password" name="password" required></div>
+      <button class="btn lg" style="width:100%">{{ 'Log in as admin' if as_admin else 'Log in' }}</button>
+    </form>
+    {% if as_admin %}
+      <p class="muted small" style="margin-top:1rem">Student? <a href="{{ url_for('login') }}">Student login</a></p>
+    {% else %}
+      <a class="btn ghost" style="margin-top:1rem;width:100%;text-align:center" href="{{ url_for('login_otp') }}">Log in with OTP instead</a>
+      <p class="muted small" style="margin-top:1rem">New here? <a href="{{ url_for('register') }}">Create an account</a></p>
+      <a class="btn ghost" style="margin-top:.4rem" href="{{ url_for('login', **{'as': 'admin'}) }}">Admin login</a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
