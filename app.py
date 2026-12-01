@@ -3,11 +3,6 @@ import re
 import secrets
 import sqlite3
 import uuid
-import hmac
-import json
-import time
-import urllib.request
-import urllib.error
 from datetime import date, datetime
 from functools import wraps
 
@@ -15,6 +10,7 @@ from flask import (Flask, abort, flash, g, redirect, render_template, request,
                    send_from_directory, session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
+import otp
 from eligibility import check_eligibility, deadline_passed, split_list
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -161,6 +157,7 @@ def init_db():
     with sqlite3.connect(DB_PATH) as db:
         with open(os.path.join(BASE_DIR, "schema.sql")) as f:
             db.executescript(f.read())
+        db.executescript(otp.SCHEMA)
         for table, cols in MIGRATIONS.items():
             have = {r[1] for r in db.execute(f"PRAGMA table_info({table})")}
             for col, ddl in cols.items():
@@ -171,8 +168,7 @@ def init_db():
         if not db.execute("SELECT 1 FROM users WHERE role='admin'").fetchone():
             db.execute(
                 "INSERT INTO users (name, email, password_hash, role) VALUES (?,?,?,'admin')",
-                ("Portal Admin", os.environ.get("ADMIN_EMAIL", "admin@portal.com"),
-                 generate_password_hash(os.environ.get("ADMIN_PASSWORD", "Admin@123"))),
+                ("Portal Admin", "admin@portal.com", generate_password_hash(os.environ.get("ADMIN_PASSWORD") or "Admin@123")),
             )
         if not db.execute("SELECT 1 FROM scholarships").fetchone():
             if os.environ.get("PORTAL_SEED") == "demo":  # used by the automated tests
@@ -246,55 +242,6 @@ def normalize_mobile(raw):
     return digits if re.fullmatch(r"[6-9]\d{9}", digits) else None
 
 
-# ---------------------------------------------------------------- email OTP (Brevo)
-BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
-MAIL_FROM = os.environ.get("MAIL_FROM", "")          # must be a sender verified in Brevo
-MAIL_FROM_NAME = os.environ.get("MAIL_FROM_NAME", "Smart Scholarship Portal")
-OTP_TTL = 10 * 60          # seconds an OTP stays valid
-OTP_MAX_TRIES = 5
-OTP_RESEND_GAP = 30        # seconds between resends
-
-
-def otp_enabled():
-    return bool(BREVO_API_KEY and MAIL_FROM)
-
-
-def send_email(to_email, subject, html):
-    """Send through Brevo's HTTPS API (works on Render free, which blocks SMTP ports)."""
-    body = json.dumps({
-        "sender": {"name": MAIL_FROM_NAME, "email": MAIL_FROM},
-        "to": [{"email": to_email}],
-        "subject": subject,
-        "htmlContent": html,
-    }).encode()
-    req = urllib.request.Request(
-        "https://api.brevo.com/v3/smtp/email", data=body, method="POST",
-        headers={"api-key": BREVO_API_KEY, "content-type": "application/json", "accept": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=15) as r:
-            return 200 <= r.status < 300
-    except (urllib.error.URLError, TimeoutError, OSError):
-        return False
-
-
-def _otp_hash(email, code):
-    return hmac.new(app.secret_key.encode(), f"{email}:{code}".encode(), "sha256").hexdigest()
-
-
-def issue_otp(pending):
-    """Create a fresh 6-digit OTP for the pending signup and email it. Returns True if sent."""
-    code = f"{secrets.randbelow(1000000):06d}"
-    html = (f"<p>Hi {pending['name']},</p><p>Your verification code for the Smart Scholarship Portal is:</p>"
-            f"<h2 style='letter-spacing:4px'>{code}</h2><p>It expires in 10 minutes. "
-            f"If you did not sign up, ignore this email.</p>")
-    if not send_email(pending["email"], "Your verification code", html):
-        return False
-    pending.update(otp=_otp_hash(pending["email"], code), exp=time.time() + OTP_TTL,
-                   tries=0, sent=time.time())
-    session["pending"] = pending
-    return True
-
-
 @app.route("/")
 def index():
     if g.user:
@@ -340,66 +287,15 @@ def register():
             for e in errors:
                 flash(e, "error")
             return render_template("register.html", form=request.form), 400
-        pw_hash = generate_password_hash(pw)
-        if otp_enabled():
-            session.clear()
-            pending = dict(name=name, email=email, mobile=mobile, pw=pw_hash)
-            if not issue_otp(pending):
-                flash("Could not send the verification email. Check the address and try again.", "error")
-                return render_template("register.html", form=request.form), 502
-            flash(f"We sent a 6-digit code to {email}.", "ok")
-            return redirect(url_for("verify_otp"))
-        return _create_student(name, email, mobile, pw_hash)
+        session["reg_pending"] = {"name": name, "email": email, "mobile": mobile,
+                                  "pw_hash": generate_password_hash(pw)}
+        ok, msg, demo = otp.issue(get_db(), mobile, "register", app.secret_key, email)
+        if not ok:
+            flash(msg, "error")
+            return render_template("register.html", form=request.form), 429
+        _flash_demo(demo)
+        return redirect(url_for("register_verify"))
     return render_template("register.html", form={})
-
-
-def _create_student(name, email, mobile, pw_hash):
-    uid = execute("INSERT INTO users (name,email,mobile,password_hash) VALUES (?,?,?,?)",
-                  (name, email, mobile, pw_hash))
-    session.clear()
-    session["user_id"] = uid
-    flash("Account created. Complete your profile to see scholarships you qualify for.", "ok")
-    return redirect(url_for("profile"))
-
-
-@app.route("/verify-otp", methods=["GET", "POST"])
-def verify_otp():
-    pending = session.get("pending")
-    if not pending:
-        return redirect(url_for("register"))
-    if request.method == "POST":
-        code = re.sub(r"\D", "", request.form.get("code", ""))
-        if time.time() > pending["exp"]:
-            flash("That code has expired. Request a new one.", "error")
-        elif pending["tries"] >= OTP_MAX_TRIES:
-            flash("Too many wrong attempts. Request a new code.", "error")
-        elif hmac.compare_digest(_otp_hash(pending["email"], code), pending["otp"]):
-            if query("SELECT 1 FROM users WHERE email=? OR mobile=?", (pending["email"], pending["mobile"]), one=True):
-                session.pop("pending", None)
-                flash("An account with these details already exists. Please log in.", "error")
-                return redirect(url_for("login"))
-            return _create_student(pending["name"], pending["email"], pending["mobile"], pending["pw"])
-        else:
-            pending["tries"] += 1
-            session["pending"] = pending
-            flash("Incorrect code.", "error")
-        return render_template("verify_otp.html", email=pending["email"]), 400
-    return render_template("verify_otp.html", email=pending["email"])
-
-
-@app.route("/resend-otp", methods=["POST"])
-def resend_otp():
-    pending = session.get("pending")
-    if not pending:
-        return redirect(url_for("register"))
-    wait = OTP_RESEND_GAP - (time.time() - pending.get("sent", 0))
-    if wait > 0:
-        flash(f"Please wait {int(wait) + 1} seconds before requesting another code.", "error")
-    elif issue_otp(pending):
-        flash("A new code has been sent.", "ok")
-    else:
-        flash("Could not send the email. Try again shortly.", "error")
-    return redirect(url_for("verify_otp"))
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -426,6 +322,98 @@ def login():
         flash("Incorrect email, mobile number or password.", "error")
         return render_template("login.html", as_admin=as_admin), 401
     return render_template("login.html", as_admin=as_admin)
+
+
+def _flash_demo(code):
+    if code:
+        flash(f"Demo mode: no SMS is sent. Your OTP is {code}.", "warn")
+
+
+def _mask(mobile, email=None):
+    if otp.sends_email() and email:
+        return otp.mask_email(email)
+    return f"+91 {mobile[:2]}XXXXXX{mobile[-2:]}"
+
+
+@app.route("/register/verify", methods=["GET", "POST"])
+def register_verify():
+    pend = session.get("reg_pending")
+    if not pend:
+        return redirect(url_for("register"))
+    if request.method == "POST":
+        if request.form.get("resend"):
+            ok, msg, demo = otp.issue(get_db(), pend["mobile"], "register", app.secret_key, pend["email"])
+            flash(msg if not ok else "A new OTP has been sent.", "ok" if ok else "error")
+            _flash_demo(demo)
+            return redirect(url_for("register_verify"))
+        ok, msg = otp.verify(get_db(), pend["mobile"], "register", request.form.get("code"), app.secret_key)
+        if not ok:
+            flash(msg, "error")
+            return render_template("otp_verify.html", mobile=_mask(pend["mobile"], pend["email"]), purpose="register",
+                                   back=url_for("register")), 400
+        if query("SELECT 1 FROM users WHERE email=? OR mobile=?", (pend["email"], pend["mobile"]), one=True):
+            session.pop("reg_pending", None)
+            flash("An account with this email or mobile number already exists.", "error")
+            return redirect(url_for("register"))
+        uid = execute("INSERT INTO users (name,email,mobile,password_hash) VALUES (?,?,?,?)",
+                      (pend["name"], pend["email"], pend["mobile"], pend["pw_hash"]))
+        session.clear()
+        session["user_id"] = uid
+        flash("Mobile number verified. Complete your profile to see scholarships you qualify for.", "ok")
+        return redirect(url_for("profile"))
+    return render_template("otp_verify.html", mobile=_mask(pend["mobile"], pend["email"]), purpose="register",
+                           back=url_for("register"))
+
+
+@app.route("/login/otp", methods=["GET", "POST"])
+def login_otp():
+    if request.method == "POST":
+        mobile = normalize_mobile(request.form.get("mobile"))
+        user = query("SELECT id, role, email FROM users WHERE mobile=?", (mobile,), one=True) if mobile else None
+        if not mobile:
+            flash("Enter a valid 10-digit mobile number.", "error")
+            return render_template("login_otp.html"), 400
+        if not user or user["role"] != "student":
+            flash("No student account uses this mobile number. Sign up first.", "error")
+            return render_template("login_otp.html"), 404
+        ok, msg, demo = otp.issue(get_db(), mobile, "login", app.secret_key, user["email"])
+        if not ok:
+            flash(msg, "error")
+            return render_template("login_otp.html"), 429
+        session["login_otp_mobile"] = mobile
+        session["login_otp_email"] = user["email"]
+        _flash_demo(demo)
+        return redirect(url_for("login_otp_verify", next=request.args.get("next", "")))
+    return render_template("login_otp.html")
+
+
+@app.route("/login/otp/verify", methods=["GET", "POST"])
+def login_otp_verify():
+    mobile = session.get("login_otp_mobile")
+    if not mobile:
+        return redirect(url_for("login_otp"))
+    here = url_for("login_otp_verify", next=request.args.get("next", ""))
+    if request.method == "POST":
+        if request.form.get("resend"):
+            ok, msg, demo = otp.issue(get_db(), mobile, "login", app.secret_key, session.get("login_otp_email"))
+            flash(msg if not ok else "A new OTP has been sent.", "ok" if ok else "error")
+            _flash_demo(demo)
+            return redirect(here)
+        ok, msg = otp.verify(get_db(), mobile, "login", request.form.get("code"), app.secret_key)
+        if not ok:
+            flash(msg, "error")
+            return render_template("otp_verify.html", mobile=_mask(mobile, session.get("login_otp_email")), purpose="login",
+                                   back=url_for("login_otp")), 400
+        user = query("SELECT id FROM users WHERE mobile=? AND role='student'", (mobile,), one=True)
+        if not user:
+            return redirect(url_for("login_otp"))
+        session.clear()
+        session["user_id"] = user["id"]
+        nxt = request.args.get("next", "")
+        if nxt.startswith("/") and not nxt.startswith("//"):
+            return redirect(nxt)
+        return redirect(url_for("index"))
+    return render_template("otp_verify.html", mobile=_mask(mobile, session.get("login_otp_email")), purpose="login", back=url_for("login_otp"))
 
 
 @app.route("/logout", methods=["POST"])
