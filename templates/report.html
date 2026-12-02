@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Eligibility report{% endblock %}
+{% block content %}
+<style>
+  .rep h2 { margin-top: 1.4rem; }
+  .rep table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  .rep th, .rep td { text-align: left; padding: .45rem .6rem; border-bottom: 1px solid #ddd; vertical-align: top; }
+  .rep .ok { color: #1a7f4b; font-weight: 600; } .rep .bad { color: #b3261e; font-weight: 600; }
+  .rep ul { margin: .2rem 0; padding-left: 1.1rem; }
+  @media print {
+    .side, .top, .no-print, .flash { display: none !important; }
+    .shell { display: block !important; } .main { max-width: none; padding: 0; }
+    .rep tr { page-break-inside: avoid; }
+  }
+</style>
+<div class="rep">
+  <div class="no-print" style="display:flex;gap:.6rem;align-items:center;margin-bottom:1rem">
+    <button class="btn" onclick="window.print()">Download / Print as PDF</button>
+    <a href="{{ url_for('scholarships') }}">← Back</a>
+  </div>
+  <h1>Scholarship eligibility report</h1>
+  <p class="muted">{{ g.user.name }} · {{ g.user.email }} · generated {{ today }}</p>
+
+  <h2>Profile used</h2>
+  <table>
+    <tr><th>Age</th><td>{{ profile.age }}</td><th>Gender</th><td>{{ profile.gender }}</td></tr>
+    <tr><th>Community</th><td>{{ profile.category }}</td><th>Annual family income</th><td>{{ profile.annual_income|inr }}</td></tr>
+    <tr><th>Marks</th><td>{{ profile.percentage }}%</td><th>Course / Year</th><td>{{ profile.course }} · {{ profile.current_year }}</td></tr>
+    <tr><th>State</th><td colspan="3">{{ profile.state }}</td></tr>
+  </table>
+
+  <h2 class="ok">Eligible ({{ eligible|length }})</h2>
+  {% if eligible %}
+  <table>
+    <tr><th>Scholarship</th><th>Provider</th><th>Amount</th></tr>
+    {% for it in eligible %}
+    <tr><td>{{ it.s.title }}
+      {% if it.notes %}<div class="muted small">Also confirm: {{ it.notes|join('; ') }}</div>{% endif %}</td>
+      <td>{{ it.s.provider }}</td><td>{{ it.s.amount|amt }}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No scholarships match this profile right now.</p>{% endif %}
+
+  <h2 class="bad">Not eligible ({{ not_eligible|length }})</h2>
+  <table>
+    <tr><th>Scholarship</th><th>Why not</th></tr>
+    {% for it in not_eligible %}
+    <tr><td>{{ it.s.title }}<div class="muted small">{{ it.s.provider }}</div></td>
+      <td><ul>{% for c in it.failed %}<li><b>{{ c.label }}:</b> {{ c.detail }}</li>{% else %}<li>Profile incomplete</li>{% endfor %}</ul></td></tr>
+    {% endfor %}
+  </table>
+  <p class="muted small" style="margin-top:1rem">Based on the details in your profile. Always confirm on the official website before applying.</p>
+</div>
+{% endblock %}
