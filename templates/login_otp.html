@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Log in with OTP{% endblock %}
+{% block content %}
+<div class="auth">
+  <div class="auth-side">
+    <h2>No password needed</h2>
+    <ul>
+      <li>Enter the mobile number you signed up with</li>
+      <li>We send a 6-digit code</li>
+      <li>Type it in and you are logged in</li>
+    </ul>
+  </div>
+  <div class="auth-form">
+    <h1>Log in with OTP</h1>
+    <p class="muted">For student accounts.</p>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field"><label for="m">Mobile number</label>
+        <input id="m" type="tel" name="mobile" inputmode="numeric" autocomplete="tel" maxlength="16" placeholder="98765 43210" required autofocus></div>
+      <button class="btn lg" style="width:100%">Send OTP</button>
+    </form>
+    <p class="muted small" style="margin-top:1rem"><a href="{{ url_for('login') }}">Use password instead</a> · <a href="{{ url_for('register') }}">Create an account</a></p>
+  </div>
+</div>
+{% endblock %}

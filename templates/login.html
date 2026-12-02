@@ -31,6 +31,7 @@
     {% if as_admin %}
       <p class="muted small" style="margin-top:1rem">Student? <a href="{{ url_for('login') }}">Student login</a></p>
     {% else %}
+      <a class="btn ghost" style="margin-top:1rem;width:100%;text-align:center" href="{{ url_for('login_otp') }}">Log in with OTP instead</a>
       <p class="muted small" style="margin-top:1rem">New here? <a href="{{ url_for('register') }}">Create an account</a></p>
       <a class="btn ghost" style="margin-top:.4rem" href="{{ url_for('login', **{'as': 'admin'}) }}">Admin login</a>
     {% endif %}
